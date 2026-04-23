@@ -165,45 +165,72 @@
         
         #skillCooldowns {
             position: absolute;
-            bottom: 20px;
+            bottom: 30px;
             left: 50%;
             transform: translateX(-50%);
             display: flex;
-            gap: 15px;
+            gap: 12px;
             pointer-events: none;
+            background: rgba(0, 0, 0, 0.6);
+            padding: 10px 20px;
+            border-radius: 12px;
+            border: 2px solid rgba(83, 52, 131, 0.5);
         }
         
         .skill-icon {
-            width: 60px;
-            height: 60px;
-            background: rgba(0, 0, 0, 0.8);
+            width: 55px;
+            height: 55px;
+            background: linear-gradient(145deg, rgba(40, 40, 60, 0.95), rgba(20, 20, 40, 0.95));
             border: 2px solid #533483;
-            border-radius: 8px;
+            border-radius: 10px;
             display: flex;
             align-items: center;
             justify-content: center;
             position: relative;
-            font-size: 24px;
+            font-size: 26px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+        }
+        
+        .skill-icon:hover {
+            border-color: #7354a3;
         }
         
         .skill-icon.on-cooldown {
-            opacity: 0.5;
+            opacity: 0.6;
+        }
+        
+        .skill-icon.on-cooldown::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.4);
+            border-radius: 8px;
         }
         
         .skill-icon .cooldown-overlay {
             position: absolute;
-            top: 0;
+            bottom: 0;
             left: 0;
             width: 100%;
-            background: rgba(0, 0, 0, 0.7);
+            background: linear-gradient(180deg, rgba(0, 212, 255, 0.3), rgba(0, 100, 150, 0.5));
             transition: height 0.1s;
+            border-radius: 0 0 8px 8px;
         }
         
         .skill-key {
             position: absolute;
-            bottom: -20px;
-            font-size: 12px;
-            color: #aaa;
+            bottom: -22px;
+            font-size: 11px;
+            color: #00d4ff;
+            font-weight: bold;
+            text-shadow: 0 0 5px rgba(0, 212, 255, 0.5);
+        }
+        
+        .skill-icon .trap-icon {
+            filter: drop-shadow(0 0 4px #ff00ff) drop-shadow(0 0 8px #ff00ff);
         }
         
         .hidden {
@@ -297,7 +324,7 @@
             SENSE_DURATION: 3000,
             GENERATOR_COUNT: 5,
             GENERATORS_TO_ESCAPE: 4,
-            GENERATOR_REPAIR_SPEED: 0.3,
+            GENERATOR_REPAIR_SPEED: 0.15,
             GENERATOR_REPAIR_RANGE: 80,
             FLASHBANG_COOLDOWN: 10000,
             FLASHBANG_RANGE: 150,
@@ -1060,23 +1087,43 @@
                 ctx.save();
                 ctx.translate(trap.x, trap.y);
                 
-                const pulse = Math.sin(Date.now() / 500) * 0.3 + 0.7;
+                const pulse = Math.sin(Date.now() / 300) * 0.2 + 0.8;
+                const outerPulse = Math.sin(Date.now() / 200) * 0.3 + 0.7;
+                
+                ctx.globalAlpha = outerPulse * 0.4;
+                ctx.fillStyle = 'rgba(255, 0, 255, 0.6)';
+                ctx.beginPath();
+                ctx.arc(0, 0, trap.radius + 15, 0, Math.PI * 2);
+                ctx.fill();
+                
                 ctx.globalAlpha = pulse;
                 
-                ctx.strokeStyle = '#ff00ff';
-                ctx.lineWidth = 3;
-                ctx.beginPath();
-                ctx.arc(0, 0, trap.radius, 0, Math.PI * 2);
-                ctx.stroke();
-                
-                ctx.fillStyle = 'rgba(255, 0, 255, 0.3)';
+                ctx.fillStyle = 'rgba(50, 0, 50, 0.8)';
                 ctx.beginPath();
                 ctx.arc(0, 0, trap.radius, 0, Math.PI * 2);
                 ctx.fill();
                 
-                ctx.font = '20px Arial';
+                ctx.strokeStyle = '#ff00ff';
+                ctx.lineWidth = 4;
+                ctx.beginPath();
+                ctx.arc(0, 0, trap.radius, 0, Math.PI * 2);
+                ctx.stroke();
+                
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.8)';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.arc(0, 0, trap.radius - 5, 0, Math.PI * 2);
+                ctx.stroke();
+                
+                ctx.globalAlpha = 1;
+                ctx.font = 'bold 26px Arial';
                 ctx.textAlign = 'center';
-                ctx.fillText('🪤', 0, 7);
+                ctx.textBaseline = 'middle';
+                
+                ctx.shadowColor = '#ff00ff';
+                ctx.shadowBlur = 10;
+                ctx.fillText('🪤', 0, 0);
+                ctx.shadowBlur = 0;
                 
                 ctx.restore();
             }
@@ -1127,8 +1174,12 @@
                 if (survivor.health <= 0) continue;
                 let shouldShow = survivor === gameState.player;
                 
-                if (!shouldShow && gameState.killerSenses && gameState.player === gameState.killer) {
-                    shouldShow = true;
+                if (!shouldShow) {
+                    if (gameState.player.role === 'survivor') {
+                        shouldShow = true;
+                    } else if (gameState.killerSenses && gameState.player.role === 'killer') {
+                        shouldShow = true;
+                    }
                 }
                 
                 if (shouldShow) {
@@ -1219,10 +1270,11 @@
         function createSkillIcon(icon, key, currentCD, maxCD) {
             const isOnCD = currentCD > 0;
             const cdPercent = isOnCD ? (currentCD / maxCD) * 100 : 0;
+            const isTrap = icon === '🪤';
             
             return `
                 <div class="skill-icon ${isOnCD ? 'on-cooldown' : ''}">
-                    ${icon}
+                    <span ${isTrap ? 'class="trap-icon"' : ''}>${icon}</span>
                     ${isOnCD ? `<div class="cooldown-overlay" style="height: ${cdPercent}%;"></div>` : ''}
                     <span class="skill-key">${key}</span>
                 </div>
@@ -1387,13 +1439,33 @@
         function spawnItem() {
             let x, y;
             let attempts = 0;
+            let tooCloseToOthers;
             do {
                 x = Math.random() * (CONFIG.MAP_WIDTH - 4) * CONFIG.TILE_SIZE + 2 * CONFIG.TILE_SIZE;
                 y = Math.random() * (CONFIG.MAP_HEIGHT - 4) * CONFIG.TILE_SIZE + 2 * CONFIG.TILE_SIZE;
                 attempts++;
-            } while ((isWall(x, y) || isObstacle(x, y)) && attempts < 50);
+                
+                tooCloseToOthers = false;
+                
+                for (const item of gameState.items) {
+                    if (Math.hypot(x - item.x, y - item.y) < 60) {
+                        tooCloseToOthers = true;
+                        break;
+                    }
+                }
+                
+                if (!tooCloseToOthers) {
+                    for (const gen of gameState.generators) {
+                        if (Math.hypot(x - gen.x, y - gen.y) < 60) {
+                            tooCloseToOthers = true;
+                            break;
+                        }
+                    }
+                }
+                
+            } while ((isWall(x, y) || isObstacle(x, y) || tooCloseToOthers) && attempts < 80);
             
-            if (attempts < 50) {
+            if (attempts < 80) {
                 const types = ['heal', 'speed', 'tool'];
                 const type = types[Math.floor(Math.random() * types.length)];
                 gameState.items.push(new Item(x, y, type));
@@ -1425,7 +1497,12 @@
             
             for (const survivor of gameState.survivors) {
                 if (survivor.health > 0 && survivor !== gameState.player) {
-                    if (gameState.killerSenses && gameState.player === gameState.killer) {
+                    let shouldDraw = false;
+                    
+                    if (gameState.player.role === 'survivor') {
+                        shouldDraw = true;
+                    } else if (gameState.player.role === 'killer' && gameState.killerSenses) {
+                        shouldDraw = true;
                         ctx.save();
                         ctx.strokeStyle = 'rgba(0, 212, 255, 0.5)';
                         ctx.lineWidth = 3;
@@ -1434,7 +1511,10 @@
                         ctx.stroke();
                         ctx.restore();
                     }
-                    survivor.draw(ctx);
+                    
+                    if (shouldDraw) {
+                        survivor.draw(ctx);
+                    }
                 }
             }
             
@@ -1533,11 +1613,28 @@
             for (let i = 0; i < CONFIG.AI_COUNT; i++) {
                 let x, y;
                 let attempts = 0;
+                let tooCloseToOthers;
                 do {
                     x = Math.random() * (CONFIG.MAP_WIDTH - 10) * CONFIG.TILE_SIZE + 5 * CONFIG.TILE_SIZE;
                     y = Math.random() * (CONFIG.MAP_HEIGHT - 10) * CONFIG.TILE_SIZE + 5 * CONFIG.TILE_SIZE;
                     attempts++;
-                } while ((isObstacle(x, y) || Math.hypot(x - killerX, y - killerY) < 400) && attempts < 100);
+                    
+                    tooCloseToOthers = false;
+                    for (const survivor of gameState.survivors) {
+                        if (Math.hypot(x - survivor.x, y - survivor.y) < 100) {
+                            tooCloseToOthers = true;
+                            break;
+                        }
+                    }
+                    
+                    for (const gen of gameState.generators) {
+                        if (Math.hypot(x - gen.x, y - gen.y) < 80) {
+                            tooCloseToOthers = true;
+                            break;
+                        }
+                    }
+                    
+                } while ((isObstacle(x, y) || Math.hypot(x - killerX, y - killerY) < 400 || tooCloseToOthers) && attempts < 150);
                 
                 const survivor = new Player(x, y, 'survivor', true);
                 gameState.survivors.push(survivor);
@@ -1546,11 +1643,28 @@
             if (gameState.selectedRole === 'survivor') {
                 let x, y;
                 let attempts = 0;
+                let tooCloseToOthers;
                 do {
                     x = Math.random() * (CONFIG.MAP_WIDTH - 10) * CONFIG.TILE_SIZE + 5 * CONFIG.TILE_SIZE;
                     y = Math.random() * (CONFIG.MAP_HEIGHT - 10) * CONFIG.TILE_SIZE + 5 * CONFIG.TILE_SIZE;
                     attempts++;
-                } while ((isObstacle(x, y) || Math.hypot(x - killerX, y - killerY) < 400) && attempts < 100);
+                    
+                    tooCloseToOthers = false;
+                    for (const survivor of gameState.survivors) {
+                        if (Math.hypot(x - survivor.x, y - survivor.y) < 100) {
+                            tooCloseToOthers = true;
+                            break;
+                        }
+                    }
+                    
+                    for (const gen of gameState.generators) {
+                        if (Math.hypot(x - gen.x, y - gen.y) < 80) {
+                            tooCloseToOthers = true;
+                            break;
+                        }
+                    }
+                    
+                } while ((isObstacle(x, y) || Math.hypot(x - killerX, y - killerY) < 400 || tooCloseToOthers) && attempts < 150);
                 
                 gameState.player = new Player(x, y, 'survivor', false);
                 gameState.survivors.push(gameState.player);

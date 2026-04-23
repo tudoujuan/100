@@ -1,0 +1,1797 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>2D多人生存对抗 - 黎明杀机</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            font-family: 'Microsoft YaHei', sans-serif;
+            overflow: hidden;
+        }
+        
+        #gameCanvas {
+            border: 4px solid #e94560;
+            border-radius: 8px;
+            box-shadow: 0 0 30px rgba(233, 69, 96, 0.5);
+            cursor: crosshair;
+        }
+        
+        #ui {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            color: white;
+            font-size: 14px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.8);
+            pointer-events: none;
+        }
+        
+        #startScreen, #gameOverScreen, #escapedScreen {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0, 0, 0, 0.9);
+            padding: 40px;
+            border-radius: 15px;
+            text-align: center;
+            color: white;
+            z-index: 100;
+            border: 2px solid #e94560;
+            box-shadow: 0 0 40px rgba(233, 69, 96, 0.3);
+        }
+        
+        #startScreen h1, #gameOverScreen h1, #escapedScreen h1 {
+            font-size: 36px;
+            margin-bottom: 20px;
+            color: #e94560;
+            text-shadow: 0 0 10px rgba(233, 69, 96, 0.8);
+        }
+        
+        .character-select {
+            display: flex;
+            gap: 20px;
+            margin: 20px 0;
+            justify-content: center;
+        }
+        
+        .character-card {
+            padding: 20px;
+            border: 2px solid #533483;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.3s;
+            min-width: 150px;
+        }
+        
+        .character-card:hover {
+            border-color: #e94560;
+            transform: scale(1.05);
+            box-shadow: 0 0 20px rgba(233, 69, 96, 0.5);
+        }
+        
+        .character-card.selected {
+            border-color: #e94560;
+            background: rgba(233, 69, 96, 0.2);
+        }
+        
+        .character-card h3 {
+            color: #e94560;
+            margin-bottom: 10px;
+        }
+        
+        .character-card p {
+            font-size: 12px;
+            color: #aaa;
+            line-height: 1.5;
+        }
+        
+        .skill-list {
+            margin-top: 10px;
+            text-align: left;
+        }
+        
+        .skill-item {
+            font-size: 11px;
+            color: #00d4ff;
+            margin: 3px 0;
+        }
+        
+        button {
+            background: linear-gradient(135deg, #e94560, #533483);
+            color: white;
+            border: none;
+            padding: 15px 40px;
+            font-size: 18px;
+            border-radius: 8px;
+            cursor: pointer;
+            margin-top: 20px;
+            transition: all 0.3s;
+            font-family: 'Microsoft YaHei';
+        }
+        
+        button:hover {
+            transform: scale(1.1);
+            box-shadow: 0 0 30px rgba(233, 69, 96, 0.8);
+        }
+        
+        .controls-info {
+            margin-top: 20px;
+            font-size: 12px;
+            color: #888;
+            line-height: 1.8;
+        }
+        
+        .progress-bar {
+            width: 200px;
+            height: 20px;
+            background: #333;
+            border-radius: 10px;
+            overflow: hidden;
+            margin: 10px auto;
+            border: 1px solid #555;
+        }
+        
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #00ff88, #00d4ff);
+            transition: width 0.3s;
+        }
+        
+        #minimap {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            width: 180px;
+            height: 180px;
+            background: rgba(0, 0, 0, 0.7);
+            border: 2px solid #533483;
+            border-radius: 8px;
+            pointer-events: none;
+        }
+        
+        #skillCooldowns {
+            position: absolute;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 12px;
+            pointer-events: none;
+            background: rgba(0, 0, 0, 0.6);
+            padding: 10px 20px;
+            border-radius: 12px;
+            border: 2px solid rgba(83, 52, 131, 0.5);
+        }
+        
+        .skill-icon {
+            width: 55px;
+            height: 55px;
+            background: linear-gradient(145deg, rgba(40, 40, 60, 0.95), rgba(20, 20, 40, 0.95));
+            border: 2px solid #533483;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            font-size: 26px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+        }
+        
+        .skill-icon:hover {
+            border-color: #7354a3;
+        }
+        
+        .skill-icon.on-cooldown {
+            opacity: 0.6;
+        }
+        
+        .skill-icon.on-cooldown::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.4);
+            border-radius: 8px;
+        }
+        
+        .skill-icon .cooldown-overlay {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            background: linear-gradient(180deg, rgba(0, 212, 255, 0.3), rgba(0, 100, 150, 0.5));
+            transition: height 0.1s;
+            border-radius: 0 0 8px 8px;
+        }
+        
+        .skill-key {
+            position: absolute;
+            bottom: -22px;
+            font-size: 11px;
+            color: #00d4ff;
+            font-weight: bold;
+            text-shadow: 0 0 5px rgba(0, 212, 255, 0.5);
+        }
+        
+        .skill-icon .trap-icon {
+            filter: drop-shadow(0 0 4px #ff00ff) drop-shadow(0 0 8px #ff00ff);
+        }
+        
+        .hidden {
+            display: none !important;
+        }
+    </style>
+</head>
+<body>
+    <canvas id="gameCanvas" width="1200" height="800"></canvas>
+    
+    <div id="ui" class="hidden">
+        <div id="playerInfo"></div>
+        <div id="survivorInfo"></div>
+        <div id="generatorProgress"></div>
+    </div>
+    
+    <canvas id="minimap" width="180" height="180" class="hidden"></canvas>
+    
+    <div id="skillCooldowns" class="hidden"></div>
+    
+    <div id="startScreen">
+        <h1>🩸 黎明杀机 2D</h1>
+        <p style="margin-bottom: 20px; color: #aaa;">非对称对抗生存游戏</p>
+        
+        <h3 style="color: #00d4ff; margin-bottom: 15px;">选择你的角色</h3>
+        <div class="character-select">
+            <div class="character-card selected" data-role="killer" onclick="selectCharacter('killer')">
+                <div style="font-size: 48px; margin: 10px;">🔪</div>
+                <h3>屠夫</h3>
+                <p>追捕所有幸存者</p>
+                <p>阻止他们逃脱</p>
+                <div class="skill-list">
+                    <div class="skill-item">🖱️ 左键: 普通攻击</div>
+                    <div class="skill-item">🖱️ 右键: 冲刺攻击</div>
+                    <div class="skill-item">Q: 陷阱放置</div>
+                    <div class="skill-item">E: 感知雷达</div>
+                </div>
+            </div>
+            <div class="character-card" data-role="survivor" onclick="selectCharacter('survivor')">
+                <div style="font-size: 48px; margin: 10px;">🏃</div>
+                <h3>幸存者</h3>
+                <p>修理发电机</p>
+                <p>开门逃脱</p>
+                <div class="skill-list">
+                    <div class="skill-item">🖱️ 左键: 快速修理</div>
+                    <div class="skill-item">Q: 治疗自己</div>
+                    <div class="skill-item">E: 闪光弹</div>
+                </div>
+            </div>
+        </div>
+        
+        <button onclick="startGame()">开始游戏</button>
+        
+        <div class="controls-info">
+            <strong>操作说明：</strong><br>
+            <span style="color: #e94560;">屠夫：</span> WASD移动 | 鼠标点击攻击 | Q放置陷阱 | E感知<br>
+            <span style="color: #00ff88;">幸存者：</span> WASD移动 | 靠近发电机自动修理 | Q治疗 | E闪光弹<br>
+            空格键：快速转向/闪避
+        </div>
+    </div>
+    
+    <div id="gameOverScreen" class="hidden">
+        <h1 id="gameOverTitle">游戏结束</h1>
+        <p id="gameOverMessage" style="font-size: 18px; margin: 20px 0;"></p>
+        <div id="gameStats" style="margin: 20px 0; color: #aaa;"></div>
+        <button onclick="restartGame()">再来一局</button>
+    </div>
+    
+    <div id="escapedScreen" class="hidden">
+        <h1 style="color: #00ff88;">🎉 成功逃脱！</h1>
+        <p style="font-size: 18px; margin: 20px 0;">你成功逃离了屠夫的追捕！</p>
+        <div id="escapeStats" style="margin: 20px 0; color: #aaa;"></div>
+        <button onclick="restartGame()">再来一局</button>
+    </div>
+
+    <script>
+        // ==================== 游戏配置 ====================
+        const CONFIG = {
+            TILE_SIZE: 40,
+            MAP_WIDTH: 30,
+            MAP_HEIGHT: 20,
+            KILLER_SPEED: 3.5,
+            SURVIVOR_SPEED: 3.0,
+            KILLER_ATTACK_RANGE: 60,
+            KILLER_ATTACK_COOLDOWN: 800,
+            KILLER_DASH_COOLDOWN: 3000,
+            KILLER_DASH_SPEED: 12,
+            KILLER_DASH_DURATION: 200,
+            TRAP_COOLDOWN: 5000,
+            SENSE_COOLDOWN: 8000,
+            SENSE_DURATION: 7000,
+            GENERATOR_COUNT: 5,
+            GENERATORS_TO_ESCAPE: 4,
+            GENERATOR_REPAIR_SPEED: 0.15,
+            GENERATOR_REPAIR_RANGE: 80,
+            FLASHBANG_COOLDOWN: 10000,
+            FLASHBANG_RANGE: 150,
+            FLASHBANG_BLIND_DURATION: 2000,
+            HEAL_COOLDOWN: 15000,
+            HEAL_AMOUNT: 30,
+            AI_COUNT: 3,
+            ITEM_SPAWN_RATE: 0.02,
+            MAX_ITEMS: 10
+        };
+
+        // ==================== 游戏状态 ====================
+        const gameState = {
+            running: false,
+            selectedRole: 'killer',
+            player: null,
+            killer: null,
+            survivors: [],
+            generators: [],
+            exitGates: [],
+            traps: [],
+            items: [],
+            particles: [],
+            repairedGenerators: 0,
+            map: [],
+            camera: { x: 0, y: 0 },
+            mouseX: 0,
+            mouseY: 0,
+            keys: {},
+            gameTime: 0,
+            killerSenses: false,
+            senseEndTime: 0
+        };
+
+        // ==================== Canvas 设置 ====================
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const minimapCanvas = document.getElementById('minimap');
+        const minimapCtx = minimapCanvas.getContext('2d');
+
+        // ==================== 地图生成 ====================
+        function generateMap() {
+            const map = [];
+            for (let y = 0; y < CONFIG.MAP_HEIGHT; y++) {
+                map[y] = [];
+                for (let x = 0; x < CONFIG.MAP_WIDTH; x++) {
+                    if (x === 0 || x === CONFIG.MAP_WIDTH - 1 || y === 0 || y === CONFIG.MAP_HEIGHT - 1) {
+                        map[y][x] = 1;
+                    } else if (Math.random() < 0.15 && !(x > 3 && x < CONFIG.MAP_WIDTH - 4 && y > 3 && y < CONFIG.MAP_HEIGHT - 4)) {
+                        map[y][x] = 1;
+                    } else {
+                        map[y][x] = 0;
+                    }
+                }
+            }
+            
+            for (let i = 0; i < 8; i++) {
+                const ox = Math.floor(Math.random() * (CONFIG.MAP_WIDTH - 10)) + 5;
+                const oy = Math.floor(Math.random() * (CONFIG.MAP_HEIGHT - 10)) + 5;
+                const size = Math.floor(Math.random() * 3) + 2;
+                for (let dy = 0; dy < size; dy++) {
+                    for (let dx = 0; dx < size; dx++) {
+                        if (oy + dy < CONFIG.MAP_HEIGHT - 1 && ox + dx < CONFIG.MAP_WIDTH - 1) {
+                            map[oy + dy][ox + dx] = 2;
+                        }
+                    }
+                }
+            }
+            
+            return map;
+        }
+
+        // ==================== 碰撞检测 ====================
+        function isWall(x, y) {
+            const tileX = Math.floor(x / CONFIG.TILE_SIZE);
+            const tileY = Math.floor(y / CONFIG.TILE_SIZE);
+            if (tileX < 0 || tileX >= CONFIG.MAP_WIDTH || tileY < 0 || tileY >= CONFIG.MAP_HEIGHT) {
+                return true;
+            }
+            return gameState.map[tileY][tileX] === 1;
+        }
+
+        function isObstacle(x, y) {
+            const tileX = Math.floor(x / CONFIG.TILE_SIZE);
+            const tileY = Math.floor(y / CONFIG.TILE_SIZE);
+            if (tileX < 0 || tileX >= CONFIG.MAP_WIDTH || tileY < 0 || tileY >= CONFIG.MAP_HEIGHT) {
+                return true;
+            }
+            return gameState.map[tileY][tileX] === 1 || gameState.map[tileY][tileX] === 2;
+        }
+
+        function canMove(x, y, radius) {
+            const checkPoints = [
+                [x - radius, y - radius],
+                [x + radius, y - radius],
+                [x - radius, y + radius],
+                [x + radius, y + radius],
+                [x, y - radius],
+                [x, y + radius],
+                [x - radius, y],
+                [x + radius, y]
+            ];
+            
+            for (const [cx, cy] of checkPoints) {
+                if (isWall(cx, cy)) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        // ==================== 玩家类 ====================
+        class Player {
+            constructor(x, y, role, isAI = false) {
+                this.x = x;
+                this.y = y;
+                this.role = role;
+                this.isAI = isAI;
+                this.radius = 18;
+                this.health = role === 'killer' ? 150 : 100;
+                this.maxHealth = this.health;
+                this.speed = role === 'killer' ? CONFIG.KILLER_SPEED : CONFIG.SURVIVOR_SPEED;
+                this.angle = 0;
+                this.isDashing = false;
+                this.dashEndTime = 0;
+                this.isBlinded = false;
+                this.blindEndTime = 0;
+                this.isTrapped = false;
+                this.trapEndTime = 0;
+                this.attackCooldown = 0;
+                this.dashCooldown = 0;
+                this.trapCooldown = 0;
+                this.senseCooldown = 0;
+                this.healCooldown = 0;
+                this.flashbangCooldown = 0;
+                this.isRepairing = false;
+                this.repairingGenerator = null;
+                this.targetGenerator = null;
+                this.aiTarget = null;
+                this.aiTimer = 0;
+                this.color = role === 'killer' ? '#e94560' : '#00ff88';
+                this.items = [];
+                this.isDown = false;
+                this.downTimer = 0;
+            }
+
+            update(dt) {
+                if (this.isBlinded && Date.now() > this.blindEndTime) {
+                    this.isBlinded = false;
+                }
+                if (this.isTrapped && Date.now() > this.trapEndTime) {
+                    this.isTrapped = false;
+                }
+                if (this.isDashing && Date.now() > this.dashEndTime) {
+                    this.isDashing = false;
+                }
+                if (this.isDown) {
+                    this.downTimer += dt;
+                    if (this.downTimer > 10000) {
+                        this.health = 0;
+                    }
+                    return;
+                }
+
+                if (!this.isAI) {
+                    this.handleInput();
+                } else {
+                    this.handleAI(dt);
+                }
+            }
+
+            handleInput() {
+                let dx = 0, dy = 0;
+                const speed = this.isDashing ? CONFIG.KILLER_DASH_SPEED : (this.isTrapped ? this.speed * 0.3 : this.speed);
+                
+                if (gameState.keys['w'] || gameState.keys['W']) dy -= speed;
+                if (gameState.keys['s'] || gameState.keys['S']) dy += speed;
+                if (gameState.keys['a'] || gameState.keys['A']) dx -= speed;
+                if (gameState.keys['d'] || gameState.keys['D']) dx += speed;
+
+                if (dx !== 0 && dy !== 0) {
+                    const factor = 0.707;
+                    dx *= factor;
+                    dy *= factor;
+                }
+
+                const newX = this.x + dx;
+                const newY = this.y + dy;
+                
+                if (canMove(newX, this.y, this.radius)) {
+                    this.x = newX;
+                }
+                if (canMove(this.x, newY, this.radius)) {
+                    this.y = newY;
+                }
+
+                this.x = Math.max(this.radius, Math.min(CONFIG.MAP_WIDTH * CONFIG.TILE_SIZE - this.radius, this.x));
+                this.y = Math.max(this.radius, Math.min(CONFIG.MAP_HEIGHT * CONFIG.TILE_SIZE - this.radius, this.y));
+
+                const worldMouseX = gameState.mouseX + gameState.camera.x;
+                const worldMouseY = gameState.mouseY + gameState.camera.y;
+                this.angle = Math.atan2(worldMouseY - this.y, worldMouseX - this.x);
+            }
+
+            handleAI(dt) {
+                this.aiTimer += dt;
+                
+                if (this.role === 'killer') {
+                    this.aiKillerBehavior(dt);
+                } else {
+                    this.aiSurvivorBehavior(dt);
+                }
+            }
+
+            aiKillerBehavior(dt) {
+                let nearestSurvivor = null;
+                let nearestDist = Infinity;
+                
+                for (const survivor of gameState.survivors) {
+                    if (survivor.health <= 0) continue;
+                    const dist = Math.hypot(survivor.x - this.x, survivor.y - this.y);
+                    
+                    let canSee = true;
+                    const steps = Math.floor(dist / 20);
+                    for (let i = 1; i < steps; i++) {
+                        const checkX = this.x + (survivor.x - this.x) * (i / steps);
+                        const checkY = this.y + (survivor.y - this.y) * (i / steps);
+                        if (isWall(checkX, checkY)) {
+                            canSee = false;
+                            break;
+                        }
+                    }
+                    
+                    if (canSee && dist < nearestDist) {
+                        nearestDist = dist;
+                        nearestSurvivor = survivor;
+                    }
+                }
+
+                if (nearestSurvivor) {
+                    const angle = Math.atan2(nearestSurvivor.y - this.y, nearestSurvivor.x - this.x);
+                    this.angle = angle;
+                    
+                    const speed = this.isTrapped ? this.speed * 0.3 : this.speed;
+                    const dx = Math.cos(angle) * speed;
+                    const dy = Math.sin(angle) * speed;
+                    
+                    if (canMove(this.x + dx, this.y, this.radius)) this.x += dx;
+                    if (canMove(this.x, this.y + dy, this.radius)) this.y += dy;
+                    
+                    if (nearestDist < CONFIG.KILLER_ATTACK_RANGE && Date.now() > this.attackCooldown) {
+                        this.attack(nearestSurvivor);
+                    }
+                } else {
+                    if (this.aiTimer > 2000) {
+                        this.aiTimer = 0;
+                        this.aiTarget = {
+                            x: Math.random() * (CONFIG.MAP_WIDTH - 4) * CONFIG.TILE_SIZE + 2 * CONFIG.TILE_SIZE,
+                            y: Math.random() * (CONFIG.MAP_HEIGHT - 4) * CONFIG.TILE_SIZE + 2 * CONFIG.TILE_SIZE
+                        };
+                    }
+                    
+                    if (this.aiTarget) {
+                        const angle = Math.atan2(this.aiTarget.y - this.y, this.aiTarget.x - this.x);
+                        this.angle = angle;
+                        const speed = this.speed;
+                        const dx = Math.cos(angle) * speed;
+                        const dy = Math.sin(angle) * speed;
+                        
+                        if (canMove(this.x + dx, this.y, this.radius)) this.x += dx;
+                        if (canMove(this.x, this.y + dy, this.radius)) this.y += dy;
+                    }
+                }
+            }
+
+            aiSurvivorBehavior(dt) {
+                const killer = gameState.killer;
+                const distToKiller = Math.hypot(killer.x - this.x, killer.y - this.y);
+                
+                if (distToKiller < 200) {
+                    const angle = Math.atan2(this.y - killer.y, this.x - killer.x);
+                    this.angle = angle;
+                    const speed = this.isTrapped ? this.speed * 0.3 : this.speed;
+                    const dx = Math.cos(angle) * speed;
+                    const dy = Math.sin(angle) * speed;
+                    
+                    if (canMove(this.x + dx, this.y, this.radius)) this.x += dx;
+                    if (canMove(this.x, this.y + dy, this.radius)) this.y += dy;
+                    
+                    if (this.role === 'survivor' && Date.now() > this.flashbangCooldown && distToKiller < CONFIG.FLASHBANG_RANGE) {
+                        this.useFlashbang();
+                    }
+                } else {
+                    let nearestGenerator = null;
+                    let nearestDist = Infinity;
+                    
+                    for (const gen of gameState.generators) {
+                        if (gen.progress >= 100) continue;
+                        const dist = Math.hypot(gen.x - this.x, gen.y - this.y);
+                        if (dist < nearestDist) {
+                            nearestDist = dist;
+                            nearestGenerator = gen;
+                        }
+                    }
+                    
+                    if (nearestGenerator) {
+                        if (nearestDist < CONFIG.GENERATOR_REPAIR_RANGE) {
+                            this.isRepairing = true;
+                            nearestGenerator.progress += CONFIG.GENERATOR_REPAIR_SPEED * 0.15;
+                            this.repairingGenerator = nearestGenerator;
+                        } else {
+                            this.isRepairing = false;
+                            const angle = Math.atan2(nearestGenerator.y - this.y, nearestGenerator.x - this.x);
+                            this.angle = angle;
+                            const speed = this.speed;
+                            const dx = Math.cos(angle) * speed;
+                            const dy = Math.sin(angle) * speed;
+                            
+                            if (canMove(this.x + dx, this.y, this.radius)) this.x += dx;
+                            if (canMove(this.x, this.y + dy, this.radius)) this.y += dy;
+                        }
+                    }
+                }
+                
+                if (this.health < this.maxHealth * 0.5 && Date.now() > this.healCooldown) {
+                    this.heal();
+                }
+            }
+
+            attack(target) {
+                if (Date.now() < this.attackCooldown) return;
+                
+                const dist = Math.hypot(target.x - this.x, target.y - this.y);
+                if (dist < CONFIG.KILLER_ATTACK_RANGE) {
+                    target.health -= 30;
+                    this.attackCooldown = Date.now() + CONFIG.KILLER_ATTACK_COOLDOWN;
+                    
+                    createParticles(target.x, target.y, '#e94560', 10);
+                    
+                    if (target.health <= 30 && !target.isDown) {
+                        target.isDown = true;
+                        target.downTimer = 0;
+                    }
+                }
+            }
+
+            dashAttack() {
+                if (Date.now() < this.dashCooldown || this.isDashing) return;
+                
+                this.isDashing = true;
+                this.dashEndTime = Date.now() + CONFIG.KILLER_DASH_DURATION;
+                this.dashCooldown = Date.now() + CONFIG.KILLER_DASH_COOLDOWN;
+                
+                createParticles(this.x, this.y, '#ff6b6b', 8);
+            }
+
+            placeTrap() {
+                if (Date.now() < this.trapCooldown) return;
+                
+                gameState.traps.push({
+                    x: this.x,
+                    y: this.y,
+                    radius: 30,
+                    lifetime: 30000,
+                    spawnTime: Date.now()
+                });
+                
+                this.trapCooldown = Date.now() + CONFIG.TRAP_COOLDOWN;
+            }
+
+            senseSurvivors() {
+                if (Date.now() < this.senseCooldown) return;
+                
+                gameState.killerSenses = true;
+                gameState.senseEndTime = Date.now() + CONFIG.SENSE_DURATION;
+                this.senseCooldown = Date.now() + CONFIG.SENSE_COOLDOWN;
+                
+                createParticles(this.x, this.y, '#00d4ff', 20);
+            }
+
+            heal() {
+                if (Date.now() < this.healCooldown) return;
+                
+                this.health = Math.min(this.maxHealth, this.health + CONFIG.HEAL_AMOUNT);
+                this.healCooldown = Date.now() + CONFIG.HEAL_COOLDOWN;
+                
+                createParticles(this.x, this.y, '#00ff88', 15);
+            }
+
+            useFlashbang() {
+                if (Date.now() < this.flashbangCooldown) return;
+                
+                this.flashbangCooldown = Date.now() + CONFIG.FLASHBANG_COOLDOWN;
+                
+                const killer = gameState.killer;
+                const dist = Math.hypot(killer.x - this.x, killer.y - this.y);
+                
+                if (dist < CONFIG.FLASHBANG_RANGE) {
+                    const angleToKiller = Math.atan2(killer.y - this.y, killer.x - this.x);
+                    const angleDiff = Math.abs(angleToKiller - killer.angle);
+                    
+                    if (angleDiff < Math.PI / 2 || angleDiff > Math.PI * 1.5) {
+                        killer.isBlinded = true;
+                        killer.blindEndTime = Date.now() + CONFIG.FLASHBANG_BLIND_DURATION;
+                    }
+                }
+                
+                createParticles(this.x, this.y, '#ffffff', 30);
+            }
+
+            draw(ctx) {
+                ctx.save();
+                ctx.translate(this.x, this.y);
+                ctx.rotate(this.angle);
+                
+                if (this.isBlinded) {
+                    ctx.globalAlpha = 0.5;
+                }
+                
+                if (this.isTrapped) {
+                    ctx.strokeStyle = '#ff00ff';
+                    ctx.lineWidth = 3;
+                    ctx.beginPath();
+                    ctx.arc(0, 0, this.radius + 10, 0, Math.PI * 2);
+                    ctx.stroke();
+                }
+                
+                ctx.fillStyle = this.color;
+                ctx.beginPath();
+                ctx.arc(0, 0, this.radius, 0, Math.PI * 2);
+                ctx.fill();
+                
+                ctx.fillStyle = '#fff';
+                ctx.beginPath();
+                ctx.arc(8, -5, 5, 0, Math.PI * 2);
+                ctx.arc(8, 5, 5, 0, Math.PI * 2);
+                ctx.fill();
+                
+                ctx.fillStyle = '#000';
+                ctx.beginPath();
+                ctx.arc(10, -5, 2, 0, Math.PI * 2);
+                ctx.arc(10, 5, 2, 0, Math.PI * 2);
+                ctx.fill();
+                
+                ctx.fillStyle = this.role === 'killer' ? '#8b0000' : '#006400';
+                ctx.beginPath();
+                ctx.moveTo(this.radius, 0);
+                ctx.lineTo(this.radius + 15, 0);
+                ctx.lineTo(this.radius, -8);
+                ctx.lineTo(this.radius, 8);
+                ctx.closePath();
+                ctx.fill();
+                
+                if (this.role === 'killer') {
+                    ctx.font = '16px Arial';
+                    ctx.fillText('🔪', -8, 5);
+                } else {
+                    ctx.font = '14px Arial';
+                    ctx.fillText('🏃', -8, 5);
+                }
+                
+                ctx.restore();
+                
+                const healthPercent = this.health / this.maxHealth;
+                ctx.fillStyle = '#333';
+                ctx.fillRect(this.x - 25, this.y - this.radius - 15, 50, 6);
+                ctx.fillStyle = healthPercent > 0.5 ? '#00ff88' : healthPercent > 0.25 ? '#ffff00' : '#ff0000';
+                ctx.fillRect(this.x - 25, this.y - this.radius - 15, 50 * healthPercent, 6);
+                
+                if (this.isDown) {
+                    ctx.fillStyle = 'rgba(255, 0, 0, 0.3)';
+                    ctx.beginPath();
+                    ctx.arc(this.x, this.y, this.radius + 10, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.fillStyle = '#fff';
+                    ctx.font = '12px Arial';
+                    ctx.textAlign = 'center';
+                    ctx.fillText('倒地', this.x, this.y + 5);
+                }
+                
+                if (this.isRepairing && this.repairingGenerator) {
+                    ctx.strokeStyle = '#00d4ff';
+                    ctx.lineWidth = 2;
+                    ctx.setLineDash([5, 5]);
+                    ctx.beginPath();
+                    ctx.moveTo(this.x, this.y);
+                    ctx.lineTo(this.repairingGenerator.x, this.repairingGenerator.y);
+                    ctx.stroke();
+                    ctx.setLineDash([]);
+                }
+            }
+        }
+
+        // ==================== 发电机类 ====================
+        class Generator {
+            constructor(x, y) {
+                this.x = x;
+                this.y = y;
+                this.radius = 35;
+                this.progress = 0;
+                this.isCompleted = false;
+            }
+
+            update() {
+                if (this.progress >= 100 && !this.isCompleted) {
+                    this.isCompleted = true;
+                    gameState.repairedGenerators++;
+                    createParticles(this.x, this.y, '#00ff88', 25);
+                    
+                    if (gameState.repairedGenerators >= CONFIG.GENERATORS_TO_ESCAPE) {
+                        for (const gate of gameState.exitGates) {
+                            gate.isPowered = true;
+                        }
+                    }
+                }
+            }
+
+            draw(ctx) {
+                ctx.save();
+                ctx.translate(this.x, this.y);
+                
+                ctx.fillStyle = this.isCompleted ? '#00ff88' : '#555';
+                ctx.strokeStyle = this.isCompleted ? '#00cc66' : '#888';
+                ctx.lineWidth = 3;
+                
+                ctx.beginPath();
+                ctx.roundRect(-30, -30, 60, 60, 8);
+                ctx.fill();
+                ctx.stroke();
+                
+                ctx.fillStyle = this.isCompleted ? '#ffffff' : '#333';
+                ctx.font = 'bold 24px Arial';
+                ctx.textAlign = 'center';
+                ctx.fillText('⚡', 0, 8);
+                
+                ctx.fillStyle = '#333';
+                ctx.fillRect(-25, 35, 50, 8);
+                ctx.fillStyle = this.isCompleted ? '#00ff88' : '#00d4ff';
+                ctx.fillRect(-25, 35, 50 * (this.progress / 100), 8);
+                
+                ctx.fillStyle = '#fff';
+                ctx.font = '10px Arial';
+                ctx.fillText(`${Math.floor(this.progress)}%`, 0, 55);
+                
+                if (!this.isCompleted && this.progress > 0) {
+                    const pulse = Math.sin(Date.now() / 200) * 0.3 + 0.7;
+                    ctx.strokeStyle = `rgba(0, 212, 255, ${pulse})`;
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    ctx.arc(0, 0, 45 + Math.sin(Date.now() / 150) * 5, 0, Math.PI * 2);
+                    ctx.stroke();
+                }
+                
+                ctx.restore();
+            }
+        }
+
+        // ==================== 出口大门类 ====================
+        class ExitGate {
+            constructor(x, y, side) {
+                this.x = x;
+                this.y = y;
+                this.side = side;
+                this.isPowered = false;
+                this.openProgress = 0;
+                this.isOpen = false;
+            }
+
+            update() {
+                if (this.isPowered && !this.isOpen) {
+                    for (const survivor of gameState.survivors) {
+                        if (survivor.health <= 0) continue;
+                        const dist = Math.hypot(survivor.x - this.x, survivor.y - this.y);
+                        if (dist < 100) {
+                            this.openProgress += 0.5;
+                            if (this.openProgress >= 100 && !this.isOpen) {
+                                this.isOpen = true;
+                                createParticles(this.x, this.y, '#00ff88', 30);
+                            }
+                        }
+                    }
+                }
+            }
+
+            draw(ctx) {
+                ctx.save();
+                ctx.translate(this.x, this.y);
+                
+                ctx.fillStyle = this.isOpen ? '#00ff88' : (this.isPowered ? '#ffa500' : '#555');
+                ctx.strokeStyle = this.isOpen ? '#00cc66' : '#888';
+                ctx.lineWidth = 4;
+                
+                ctx.fillRect(-30, -50, 60, 100);
+                ctx.strokeRect(-30, -50, 60, 100);
+                
+                ctx.fillStyle = this.isOpen ? '#000' : '#333';
+                ctx.fillRect(-20, -40, 40, 80);
+                
+                if (this.isOpen) {
+                    ctx.fillStyle = '#00ff88';
+                    ctx.font = 'bold 20px Arial';
+                    ctx.textAlign = 'center';
+                    ctx.fillText('出口', 0, 5);
+                    
+                    const glow = Math.sin(Date.now() / 300) * 0.3 + 0.7;
+                    ctx.strokeStyle = `rgba(0, 255, 136, ${glow})`;
+                    ctx.lineWidth = 3;
+                    ctx.beginPath();
+                    ctx.arc(0, 0, 60, 0, Math.PI * 2);
+                    ctx.stroke();
+                } else if (this.isPowered) {
+                    ctx.fillStyle = '#333';
+                    ctx.fillRect(-25, 55, 50, 8);
+                    ctx.fillStyle = '#ffa500';
+                    ctx.fillRect(-25, 55, 50 * (this.openProgress / 100), 8);
+                    
+                    ctx.fillStyle = '#fff';
+                    ctx.font = '10px Arial';
+                    ctx.textAlign = 'center';
+                    ctx.fillText('正在开门...', 0, 75);
+                } else {
+                    ctx.fillStyle = '#888';
+                    ctx.font = '10px Arial';
+                    ctx.textAlign = 'center';
+                    ctx.fillText('需要电力', 0, 5);
+                }
+                
+                ctx.restore();
+            }
+        }
+
+        // ==================== 道具系统 ====================
+        class Item {
+            constructor(x, y, type) {
+                this.x = x;
+                this.y = y;
+                this.type = type;
+                this.radius = 15;
+                this.lifetime = 30000;
+                this.spawnTime = Date.now();
+            }
+
+            draw(ctx) {
+                ctx.save();
+                ctx.translate(this.x, this.y);
+                
+                const pulse = Math.sin(Date.now() / 300) * 0.2 + 1;
+                ctx.scale(pulse, pulse);
+                
+                ctx.strokeStyle = this.type === 'heal' ? '#00ff88' : 
+                                  this.type === 'speed' ? '#00d4ff' : '#ffa500';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.arc(0, 0, this.radius + 5, 0, Math.PI * 2);
+                ctx.stroke();
+                
+                ctx.fillStyle = this.type === 'heal' ? '#00ff88' : 
+                               this.type === 'speed' ? '#00d4ff' : '#ffa500';
+                ctx.beginPath();
+                ctx.arc(0, 0, this.radius, 0, Math.PI * 2);
+                ctx.fill();
+                
+                ctx.font = '16px Arial';
+                ctx.textAlign = 'center';
+                ctx.fillStyle = '#fff';
+                const icon = this.type === 'heal' ? '❤️' : 
+                            this.type === 'speed' ? '⚡' : '🔧';
+                ctx.fillText(icon, 0, 5);
+                
+                ctx.restore();
+            }
+        }
+
+        // ==================== 粒子系统 ====================
+        function createParticles(x, y, color, count) {
+            for (let i = 0; i < count; i++) {
+                const angle = (Math.PI * 2 / count) * i + Math.random() * 0.5;
+                const speed = 2 + Math.random() * 4;
+                gameState.particles.push({
+                    x: x,
+                    y: y,
+                    vx: Math.cos(angle) * speed,
+                    vy: Math.sin(angle) * speed,
+                    color: color,
+                    size: 3 + Math.random() * 5,
+                    life: 1.0,
+                    decay: 0.02 + Math.random() * 0.02
+                });
+            }
+        }
+
+        function updateParticles() {
+            for (let i = gameState.particles.length - 1; i >= 0; i--) {
+                const p = gameState.particles[i];
+                p.x += p.vx;
+                p.y += p.vy;
+                p.life -= p.decay;
+                p.vx *= 0.98;
+                p.vy *= 0.98;
+                
+                if (p.life <= 0) {
+                    gameState.particles.splice(i, 1);
+                }
+            }
+        }
+
+        function drawParticles(ctx) {
+            for (const p of gameState.particles) {
+                ctx.save();
+                ctx.globalAlpha = p.life;
+                ctx.fillStyle = p.color;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.size * p.life, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
+        }
+
+        // ==================== 地图渲染 ====================
+        function drawMap(ctx) {
+            const startX = Math.floor(gameState.camera.x / CONFIG.TILE_SIZE);
+            const startY = Math.floor(gameState.camera.y / CONFIG.TILE_SIZE);
+            const endX = Math.min(startX + Math.ceil(canvas.width / CONFIG.TILE_SIZE) + 2, CONFIG.MAP_WIDTH);
+            const endY = Math.min(startY + Math.ceil(canvas.height / CONFIG.TILE_SIZE) + 2, CONFIG.MAP_HEIGHT);
+            
+            for (let y = Math.max(0, startY); y < endY; y++) {
+                for (let x = Math.max(0, startX); x < endX; x++) {
+                    const tileX = x * CONFIG.TILE_SIZE;
+                    const tileY = y * CONFIG.TILE_SIZE;
+                    
+                    ctx.fillStyle = (x + y) % 2 === 0 ? '#2d2d44' : '#252538';
+                    ctx.fillRect(tileX, tileY, CONFIG.TILE_SIZE, CONFIG.TILE_SIZE);
+                    
+                    if (gameState.map[y][x] === 1) {
+                        ctx.fillStyle = '#1a1a2e';
+                        ctx.fillRect(tileX, tileY, CONFIG.TILE_SIZE, CONFIG.TILE_SIZE);
+                        ctx.strokeStyle = '#533483';
+                        ctx.lineWidth = 2;
+                        ctx.strokeRect(tileX + 1, tileY + 1, CONFIG.TILE_SIZE - 2, CONFIG.TILE_SIZE - 2);
+                    }
+                    
+                    if (gameState.map[y][x] === 2) {
+                        ctx.fillStyle = '#3d2c5e';
+                        ctx.fillRect(tileX, tileY, CONFIG.TILE_SIZE, CONFIG.TILE_SIZE);
+                        ctx.fillStyle = '#533483';
+                        ctx.fillRect(tileX + 5, tileY + 5, CONFIG.TILE_SIZE - 10, CONFIG.TILE_SIZE - 10);
+                        
+                        ctx.font = '16px Arial';
+                        ctx.fillStyle = '#e94560';
+                        ctx.textAlign = 'center';
+                        ctx.fillText('🪨', tileX + CONFIG.TILE_SIZE / 2, tileY + CONFIG.TILE_SIZE / 2 + 5);
+                    }
+                }
+            }
+        }
+
+        // ==================== 陷阱渲染 ====================
+        function drawTraps(ctx) {
+            for (const trap of gameState.traps) {
+                ctx.save();
+                ctx.translate(trap.x, trap.y);
+                
+                const pulse = Math.sin(Date.now() / 300) * 0.2 + 0.8;
+                const outerPulse = Math.sin(Date.now() / 200) * 0.3 + 0.7;
+                
+                ctx.globalAlpha = outerPulse * 0.4;
+                ctx.fillStyle = 'rgba(255, 0, 255, 0.6)';
+                ctx.beginPath();
+                ctx.arc(0, 0, trap.radius + 15, 0, Math.PI * 2);
+                ctx.fill();
+                
+                ctx.globalAlpha = pulse;
+                
+                ctx.fillStyle = 'rgba(50, 0, 50, 0.8)';
+                ctx.beginPath();
+                ctx.arc(0, 0, trap.radius, 0, Math.PI * 2);
+                ctx.fill();
+                
+                ctx.strokeStyle = '#ff00ff';
+                ctx.lineWidth = 4;
+                ctx.beginPath();
+                ctx.arc(0, 0, trap.radius, 0, Math.PI * 2);
+                ctx.stroke();
+                
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.8)';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.arc(0, 0, trap.radius - 5, 0, Math.PI * 2);
+                ctx.stroke();
+                
+                ctx.globalAlpha = 1;
+                ctx.font = 'bold 26px Arial';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                
+                ctx.shadowColor = '#ff00ff';
+                ctx.shadowBlur = 10;
+                ctx.fillText('🪤', 0, 0);
+                ctx.shadowBlur = 0;
+                
+                ctx.restore();
+            }
+        }
+
+        // ==================== 小地图 ====================
+        function drawMinimap() {
+            minimapCtx.fillStyle = 'rgba(0, 0, 0, 0.8)';
+            minimapCtx.fillRect(0, 0, 180, 180);
+            
+            const scaleX = 180 / (CONFIG.MAP_WIDTH * CONFIG.TILE_SIZE);
+            const scaleY = 180 / (CONFIG.MAP_HEIGHT * CONFIG.TILE_SIZE);
+            
+            for (let y = 0; y < CONFIG.MAP_HEIGHT; y++) {
+                for (let x = 0; x < CONFIG.MAP_WIDTH; x++) {
+                    if (gameState.map[y][x] === 1) {
+                        minimapCtx.fillStyle = '#333';
+                        minimapCtx.fillRect(
+                            x * CONFIG.TILE_SIZE * scaleX,
+                            y * CONFIG.TILE_SIZE * scaleY,
+                            CONFIG.TILE_SIZE * scaleX,
+                            CONFIG.TILE_SIZE * scaleY
+                        );
+                    }
+                }
+            }
+            
+            for (const gen of gameState.generators) {
+                minimapCtx.fillStyle = gen.isCompleted ? '#00ff88' : '#ffa500';
+                minimapCtx.beginPath();
+                minimapCtx.arc(gen.x * scaleX, gen.y * scaleY, 4, 0, Math.PI * 2);
+                minimapCtx.fill();
+            }
+            
+            for (const gate of gameState.exitGates) {
+                minimapCtx.fillStyle = gate.isOpen ? '#00ff88' : (gate.isPowered ? '#ffa500' : '#666');
+                minimapCtx.fillRect(gate.x * scaleX - 3, gate.y * scaleY - 6, 6, 12);
+            }
+            
+            if (gameState.killerSenses || gameState.killer === gameState.player) {
+                minimapCtx.fillStyle = '#e94560';
+                minimapCtx.beginPath();
+                minimapCtx.arc(gameState.killer.x * scaleX, gameState.killer.y * scaleY, 5, 0, Math.PI * 2);
+                minimapCtx.fill();
+            }
+            
+            for (const survivor of gameState.survivors) {
+                if (survivor.health <= 0) continue;
+                let shouldShow = survivor === gameState.player;
+                
+                if (!shouldShow) {
+                    if (gameState.player.role === 'survivor') {
+                        shouldShow = true;
+                    } else if (gameState.killerSenses && gameState.player.role === 'killer') {
+                        shouldShow = true;
+                    }
+                }
+                
+                if (shouldShow) {
+                    minimapCtx.fillStyle = '#00ff88';
+                    minimapCtx.beginPath();
+                    minimapCtx.arc(survivor.x * scaleX, survivor.y * scaleY, 4, 0, Math.PI * 2);
+                    minimapCtx.fill();
+                }
+            }
+            
+            minimapCtx.strokeStyle = 'rgba(255, 255, 255, 0.5)';
+            minimapCtx.lineWidth = 1;
+            minimapCtx.strokeRect(
+                gameState.camera.x * scaleX,
+                gameState.camera.y * scaleY,
+                canvas.width * scaleX,
+                canvas.height * scaleY
+            );
+        }
+
+        // ==================== UI更新 ====================
+        function updateUI() {
+            const ui = document.getElementById('ui');
+            const playerInfo = document.getElementById('playerInfo');
+            const survivorInfo = document.getElementById('survivorInfo');
+            const generatorProgress = document.getElementById('generatorProgress');
+            
+            if (gameState.player) {
+                let info = `<div style="font-size: 16px; margin-bottom: 10px;">`;
+                info += `<strong>${gameState.player.role === 'killer' ? '🔪 屠夫' : '🏃 幸存者'}</strong>`;
+                info += ` | 生命值: <span style="color: ${gameState.player.health > 50 ? '#00ff88' : '#ff0000'}">${Math.floor(gameState.player.health)}/${gameState.player.maxHealth}</span>`;
+                info += `</div>`;
+                playerInfo.innerHTML = info;
+                
+                let genInfo = `<div style="margin-top: 10px;">`;
+                genInfo += `<strong>发电机进度:</strong> ${gameState.repairedGenerators}/${CONFIG.GENERATORS_TO_ESCAPE}`;
+                genInfo += `<div style="margin-top: 5px;">`;
+                for (let i = 0; i < CONFIG.GENERATOR_COUNT; i++) {
+                    const gen = gameState.generators[i];
+                    if (gen) {
+                        const color = gen.isCompleted ? '#00ff88' : '#333';
+                        genInfo += `<span style="display: inline-block; width: 20px; height: 20px; background: ${color}; margin: 2px; border-radius: 4px; text-align: center; line-height: 20px; font-size: 10px;">${gen.isCompleted ? '✓' : Math.floor(gen.progress) + '%'}</span>`;
+                    }
+                }
+                genInfo += `</div></div>`;
+                generatorProgress.innerHTML = genInfo;
+                
+                if (gameState.repairedGenerators >= CONFIG.GENERATORS_TO_ESCAPE) {
+                    let openCount = 0;
+                    for (const gate of gameState.exitGates) {
+                        if (gate.isOpen) openCount++;
+                    }
+                    survivorInfo.innerHTML = `<div style="color: #ffa500; margin-top: 10px;"><strong>⚡ 电力已恢复！</strong> 出口大门: ${openCount}/${gameState.exitGates.length} 已开启</div>`;
+                }
+            }
+            
+            updateSkillCooldowns();
+        }
+
+        function updateSkillCooldowns() {
+            const container = document.getElementById('skillCooldowns');
+            if (!gameState.player) return;
+            
+            let html = '';
+            
+            if (gameState.player.role === 'killer') {
+                const attackCD = Math.max(0, gameState.player.attackCooldown - Date.now());
+                const dashCD = Math.max(0, gameState.player.dashCooldown - Date.now());
+                const trapCD = Math.max(0, gameState.player.trapCooldown - Date.now());
+                const senseCD = Math.max(0, gameState.player.senseCooldown - Date.now());
+                
+                html += createSkillIcon('🗡️', '左键', attackCD, CONFIG.KILLER_ATTACK_COOLDOWN);
+                html += createSkillIcon('💨', '右键', dashCD, CONFIG.KILLER_DASH_COOLDOWN);
+                html += createSkillIcon('🪤', 'Q', trapCD, CONFIG.TRAP_COOLDOWN);
+                html += createSkillIcon('📡', 'E', senseCD, CONFIG.SENSE_COOLDOWN);
+            } else {
+                const healCD = Math.max(0, gameState.player.healCooldown - Date.now());
+                const flashCD = Math.max(0, gameState.player.flashbangCooldown - Date.now());
+                
+                html += createSkillIcon('🔧', '左键', 0, 1000);
+                html += createSkillIcon('💊', 'Q', healCD, CONFIG.HEAL_COOLDOWN);
+                html += createSkillIcon('💥', 'E', flashCD, CONFIG.FLASHBANG_COOLDOWN);
+            }
+            
+            container.innerHTML = html;
+        }
+
+        function createSkillIcon(icon, key, currentCD, maxCD) {
+            const isOnCD = currentCD > 0;
+            const cdPercent = isOnCD ? (currentCD / maxCD) * 100 : 0;
+            const isTrap = icon === '🪤';
+            
+            return `
+                <div class="skill-icon ${isOnCD ? 'on-cooldown' : ''}">
+                    <span ${isTrap ? 'class="trap-icon"' : ''}>${icon}</span>
+                    ${isOnCD ? `<div class="cooldown-overlay" style="height: ${cdPercent}%;"></div>` : ''}
+                    <span class="skill-key">${key}</span>
+                </div>
+            `;
+        }
+
+        // ==================== 游戏循环 ====================
+        let lastTime = 0;
+
+        function gameLoop(currentTime) {
+            if (!gameState.running) {
+                requestAnimationFrame(gameLoop);
+                return;
+            }
+            
+            const dt = currentTime - lastTime;
+            lastTime = currentTime;
+            gameState.gameTime += dt;
+            
+            update(dt);
+            render();
+            
+            requestAnimationFrame(gameLoop);
+        }
+
+        function update(dt) {
+            if (gameState.killerSenses && Date.now() > gameState.senseEndTime) {
+                gameState.killerSenses = false;
+            }
+            
+            if (gameState.player) {
+                gameState.player.update(dt);
+                
+                gameState.camera.x = gameState.player.x - canvas.width / 2;
+                gameState.camera.y = gameState.player.y - canvas.height / 2;
+                
+                gameState.camera.x = Math.max(0, Math.min(CONFIG.MAP_WIDTH * CONFIG.TILE_SIZE - canvas.width, gameState.camera.x));
+                gameState.camera.y = Math.max(0, Math.min(CONFIG.MAP_HEIGHT * CONFIG.TILE_SIZE - canvas.height, gameState.camera.y));
+            }
+            
+            for (const survivor of gameState.survivors) {
+                if (survivor !== gameState.player) {
+                    survivor.update(dt);
+                }
+            }
+            
+            if (gameState.killer !== gameState.player) {
+                gameState.killer.update(dt);
+            }
+            
+            for (const gen of gameState.generators) {
+                gen.update();
+            }
+            
+            for (const gate of gameState.exitGates) {
+                gate.update();
+            }
+            
+            checkTrapCollisions();
+            checkItemPickups();
+            checkEscapeConditions();
+            checkGameOver();
+            
+            for (let i = gameState.traps.length - 1; i >= 0; i--) {
+                if (Date.now() - gameState.traps[i].spawnTime > gameState.traps[i].lifetime) {
+                    gameState.traps.splice(i, 1);
+                }
+            }
+            
+            if (Math.random() < CONFIG.ITEM_SPAWN_RATE && gameState.items.length < CONFIG.MAX_ITEMS) {
+                spawnItem();
+            }
+            
+            updateParticles();
+            updateUI();
+        }
+
+        function checkTrapCollisions() {
+            for (const trap of gameState.traps) {
+                for (const survivor of gameState.survivors) {
+                    if (survivor.health <= 0) continue;
+                    const dist = Math.hypot(survivor.x - trap.x, survivor.y - trap.y);
+                    if (dist < trap.radius + survivor.radius && !survivor.isTrapped) {
+                        survivor.isTrapped = true;
+                        survivor.trapEndTime = Date.now() + 3000;
+                        createParticles(survivor.x, survivor.y, '#ff00ff', 15);
+                    }
+                }
+            }
+        }
+
+        function checkItemPickups() {
+            for (let i = gameState.items.length - 1; i >= 0; i--) {
+                const item = gameState.items[i];
+                
+                const checkPlayers = [...gameState.survivors];
+                if (gameState.player.role === 'survivor') {
+                    checkPlayers.push(gameState.player);
+                }
+                
+                for (const player of checkPlayers) {
+                    if (player.health <= 0) continue;
+                    const dist = Math.hypot(player.x - item.x, player.y - item.y);
+                    if (dist < item.radius + player.radius) {
+                        if (item.type === 'heal') {
+                            player.health = Math.min(player.maxHealth, player.health + 30);
+                        } else if (item.type === 'speed') {
+                            player.speed = CONFIG.SURVIVOR_SPEED * 1.5;
+                            setTimeout(() => { player.speed = CONFIG.SURVIVOR_SPEED; }, 10000);
+                        }
+                        
+                        createParticles(item.x, item.y, '#00ff88', 10);
+                        gameState.items.splice(i, 1);
+                        break;
+                    }
+                }
+                
+                if (Date.now() - item.spawnTime > item.lifetime) {
+                    gameState.items.splice(i, 1);
+                }
+            }
+        }
+
+        function checkEscapeConditions() {
+            if (gameState.repairedGenerators >= CONFIG.GENERATORS_TO_ESCAPE) {
+                for (const gate of gameState.exitGates) {
+                    if (gate.isOpen) {
+                        for (const survivor of gameState.survivors) {
+                            if (survivor === gameState.player && survivor.health > 0) {
+                                const dist = Math.hypot(survivor.x - gate.x, survivor.y - gate.y);
+                                if (dist < 50) {
+                                    showEscapeScreen();
+                                    return;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        function checkGameOver() {
+            let aliveSurvivors = 0;
+            for (const survivor of gameState.survivors) {
+                if (survivor.health > 0) aliveSurvivors++;
+            }
+            
+            if (aliveSurvivors === 0) {
+                showGameOverScreen(gameState.player.role === 'killer');
+                return;
+            }
+            
+            if (gameState.player.health <= 0) {
+                if (gameState.player.role === 'killer') {
+                    showGameOverScreen(false);
+                } else {
+                    showGameOverScreen(false);
+                }
+            }
+        }
+
+        function spawnItem() {
+            let x, y;
+            let attempts = 0;
+            let tooCloseToOthers;
+            do {
+                x = Math.random() * (CONFIG.MAP_WIDTH - 4) * CONFIG.TILE_SIZE + 2 * CONFIG.TILE_SIZE;
+                y = Math.random() * (CONFIG.MAP_HEIGHT - 4) * CONFIG.TILE_SIZE + 2 * CONFIG.TILE_SIZE;
+                attempts++;
+                
+                tooCloseToOthers = false;
+                
+                for (const item of gameState.items) {
+                    if (Math.hypot(x - item.x, y - item.y) < 60) {
+                        tooCloseToOthers = true;
+                        break;
+                    }
+                }
+                
+                if (!tooCloseToOthers) {
+                    for (const gen of gameState.generators) {
+                        if (Math.hypot(x - gen.x, y - gen.y) < 60) {
+                            tooCloseToOthers = true;
+                            break;
+                        }
+                    }
+                }
+                
+            } while ((isWall(x, y) || isObstacle(x, y) || tooCloseToOthers) && attempts < 80);
+            
+            if (attempts < 80) {
+                const types = ['heal', 'speed', 'tool'];
+                const type = types[Math.floor(Math.random() * types.length)];
+                gameState.items.push(new Item(x, y, type));
+            }
+        }
+
+        function render() {
+            ctx.fillStyle = '#1a1a2e';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            ctx.save();
+            ctx.translate(-gameState.camera.x, -gameState.camera.y);
+            
+            drawMap(ctx);
+            
+            for (const item of gameState.items) {
+                item.draw(ctx);
+            }
+            
+            drawTraps(ctx);
+            
+            for (const gen of gameState.generators) {
+                gen.draw(ctx);
+            }
+            
+            for (const gate of gameState.exitGates) {
+                gate.draw(ctx);
+            }
+            
+            for (const survivor of gameState.survivors) {
+                if (survivor.health > 0 && survivor !== gameState.player) {
+                    let shouldDraw = false;
+                    
+                    if (gameState.player.role === 'survivor') {
+                        shouldDraw = true;
+                    } else if (gameState.player.role === 'killer' && gameState.killerSenses) {
+                        shouldDraw = true;
+                        ctx.save();
+                        ctx.strokeStyle = 'rgba(0, 212, 255, 0.5)';
+                        ctx.lineWidth = 3;
+                        ctx.beginPath();
+                        ctx.arc(survivor.x, survivor.y, 50, 0, Math.PI * 2);
+                        ctx.stroke();
+                        ctx.restore();
+                    }
+                    
+                    if (shouldDraw) {
+                        survivor.draw(ctx);
+                    }
+                }
+            }
+            
+            if (gameState.killer !== gameState.player) {
+                gameState.killer.draw(ctx);
+            }
+            
+            if (gameState.player && gameState.player.health > 0) {
+                gameState.player.draw(ctx);
+            }
+            
+            drawParticles(ctx);
+            
+            if (gameState.player && gameState.player.role === 'killer' && gameState.player.isBlinded) {
+                ctx.fillStyle = `rgba(255, 255, 255, ${0.5 + Math.sin(Date.now() / 100) * 0.3})`;
+                ctx.fillRect(gameState.camera.x, gameState.camera.y, canvas.width, canvas.height);
+            }
+            
+            ctx.restore();
+            
+            drawMinimap();
+        }
+
+        // ==================== 角色选择 ====================
+        function selectCharacter(role) {
+            gameState.selectedRole = role;
+            document.querySelectorAll('.character-card').forEach(card => {
+                card.classList.remove('selected');
+                if (card.dataset.role === role) {
+                    card.classList.add('selected');
+                }
+            });
+        }
+
+        // ==================== 游戏初始化 ====================
+        function startGame() {
+            document.getElementById('startScreen').classList.add('hidden');
+            document.getElementById('ui').classList.remove('hidden');
+            document.getElementById('minimap').classList.remove('hidden');
+            document.getElementById('skillCooldowns').classList.remove('hidden');
+            
+            initGame();
+            gameState.running = true;
+            lastTime = performance.now();
+            requestAnimationFrame(gameLoop);
+        }
+
+        function initGame() {
+            gameState.map = generateMap();
+            gameState.particles = [];
+            gameState.traps = [];
+            gameState.items = [];
+            gameState.repairedGenerators = 0;
+            gameState.killerSenses = false;
+            gameState.gameTime = 0;
+            
+            let killerX, killerY;
+            do {
+                killerX = Math.random() * (CONFIG.MAP_WIDTH - 10) * CONFIG.TILE_SIZE + 5 * CONFIG.TILE_SIZE;
+                killerY = Math.random() * (CONFIG.MAP_HEIGHT - 10) * CONFIG.TILE_SIZE + 5 * CONFIG.TILE_SIZE;
+            } while (isObstacle(killerX, killerY));
+            
+            gameState.killer = new Player(killerX, killerY, 'killer', gameState.selectedRole !== 'killer');
+            
+            gameState.survivors = [];
+            gameState.generators = [];
+            gameState.exitGates = [];
+            
+            for (let i = 0; i < CONFIG.GENERATOR_COUNT; i++) {
+                let x, y;
+                let attempts = 0;
+                do {
+                    x = Math.random() * (CONFIG.MAP_WIDTH - 8) * CONFIG.TILE_SIZE + 4 * CONFIG.TILE_SIZE;
+                    y = Math.random() * (CONFIG.MAP_HEIGHT - 8) * CONFIG.TILE_SIZE + 4 * CONFIG.TILE_SIZE;
+                    attempts++;
+                    
+                    let tooClose = false;
+                    for (const gen of gameState.generators) {
+                        if (Math.hypot(x - gen.x, y - gen.y) < 200) {
+                            tooClose = true;
+                            break;
+                        }
+                    }
+                    if (tooClose) attempts = 0;
+                    
+                } while ((isObstacle(x, y) || Math.hypot(x - killerX, y - killerY) < 300) && attempts < 100);
+                
+                gameState.generators.push(new Generator(x, y));
+            }
+            
+            gameState.exitGates = [
+                new ExitGate(CONFIG.TILE_SIZE * 2, CONFIG.MAP_HEIGHT * CONFIG.TILE_SIZE / 2, 'left'),
+                new ExitGate((CONFIG.MAP_WIDTH - 2) * CONFIG.TILE_SIZE, CONFIG.MAP_HEIGHT * CONFIG.TILE_SIZE / 2, 'right')
+            ];
+            
+            for (let i = 0; i < CONFIG.AI_COUNT; i++) {
+                let x, y;
+                let attempts = 0;
+                let tooCloseToOthers;
+                do {
+                    x = Math.random() * (CONFIG.MAP_WIDTH - 10) * CONFIG.TILE_SIZE + 5 * CONFIG.TILE_SIZE;
+                    y = Math.random() * (CONFIG.MAP_HEIGHT - 10) * CONFIG.TILE_SIZE + 5 * CONFIG.TILE_SIZE;
+                    attempts++;
+                    
+                    tooCloseToOthers = false;
+                    for (const survivor of gameState.survivors) {
+                        if (Math.hypot(x - survivor.x, y - survivor.y) < 100) {
+                            tooCloseToOthers = true;
+                            break;
+                        }
+                    }
+                    
+                    for (const gen of gameState.generators) {
+                        if (Math.hypot(x - gen.x, y - gen.y) < 80) {
+                            tooCloseToOthers = true;
+                            break;
+                        }
+                    }
+                    
+                } while ((isObstacle(x, y) || Math.hypot(x - killerX, y - killerY) < 400 || tooCloseToOthers) && attempts < 150);
+                
+                const survivor = new Player(x, y, 'survivor', true);
+                gameState.survivors.push(survivor);
+            }
+            
+            if (gameState.selectedRole === 'survivor') {
+                let x, y;
+                let attempts = 0;
+                let tooCloseToOthers;
+                do {
+                    x = Math.random() * (CONFIG.MAP_WIDTH - 10) * CONFIG.TILE_SIZE + 5 * CONFIG.TILE_SIZE;
+                    y = Math.random() * (CONFIG.MAP_HEIGHT - 10) * CONFIG.TILE_SIZE + 5 * CONFIG.TILE_SIZE;
+                    attempts++;
+                    
+                    tooCloseToOthers = false;
+                    for (const survivor of gameState.survivors) {
+                        if (Math.hypot(x - survivor.x, y - survivor.y) < 100) {
+                            tooCloseToOthers = true;
+                            break;
+                        }
+                    }
+                    
+                    for (const gen of gameState.generators) {
+                        if (Math.hypot(x - gen.x, y - gen.y) < 80) {
+                            tooCloseToOthers = true;
+                            break;
+                        }
+                    }
+                    
+                } while ((isObstacle(x, y) || Math.hypot(x - killerX, y - killerY) < 400 || tooCloseToOthers) && attempts < 150);
+                
+                gameState.player = new Player(x, y, 'survivor', false);
+                gameState.survivors.push(gameState.player);
+            } else {
+                gameState.player = gameState.killer;
+            }
+        }
+
+        // ==================== 游戏结束 ====================
+        function showGameOverScreen(killerWon) {
+            gameState.running = false;
+            const screen = document.getElementById('gameOverScreen');
+            const title = document.getElementById('gameOverTitle');
+            const message = document.getElementById('gameOverMessage');
+            const stats = document.getElementById('gameStats');
+            
+            screen.classList.remove('hidden');
+            
+            if (killerWon) {
+                title.textContent = '🩸 屠夫获胜！';
+                title.style.color = '#e94560';
+                message.textContent = gameState.player.role === 'killer' ? 
+                    '你成功淘汰了所有幸存者！' : 
+                    '你被屠夫淘汰了...';
+            } else {
+                title.textContent = '💀 游戏结束';
+                title.style.color = '#ff6b6b';
+                message.textContent = gameState.player.role === 'killer' ? 
+                    '幸存者逃脱了！' : 
+                    '你被淘汰了...';
+            }
+            
+            stats.innerHTML = `
+                <div>游戏时长: ${Math.floor(gameState.gameTime / 1000)}秒</div>
+                <div>修理发电机: ${gameState.repairedGenerators}/${CONFIG.GENERATORS_TO_ESCAPE}</div>
+                <div>剩余幸存者: ${gameState.survivors.filter(s => s.health > 0).length}</div>
+            `;
+        }
+
+        function showEscapeScreen() {
+            gameState.running = false;
+            const screen = document.getElementById('escapedScreen');
+            const stats = document.getElementById('escapeStats');
+            
+            screen.classList.remove('hidden');
+            
+            stats.innerHTML = `
+                <div>游戏时长: ${Math.floor(gameState.gameTime / 1000)}秒</div>
+                <div>修理发电机: ${gameState.repairedGenerators}/${CONFIG.GENERATORS_TO_ESCAPE}</div>
+            `;
+        }
+
+        function restartGame() {
+            document.getElementById('gameOverScreen').classList.add('hidden');
+            document.getElementById('escapedScreen').classList.add('hidden');
+            document.getElementById('ui').classList.add('hidden');
+            document.getElementById('minimap').classList.add('hidden');
+            document.getElementById('skillCooldowns').classList.add('hidden');
+            document.getElementById('startScreen').classList.remove('hidden');
+        }
+
+        // ==================== 事件监听 ====================
+        document.addEventListener('keydown', (e) => {
+            gameState.keys[e.key] = true;
+            
+            if (!gameState.running || !gameState.player) return;
+            
+            if (gameState.player.role === 'killer') {
+                if (e.key === 'q' || e.key === 'Q') {
+                    gameState.player.placeTrap();
+                }
+                if (e.key === 'e' || e.key === 'E') {
+                    gameState.player.senseSurvivors();
+                }
+            } else {
+                if (e.key === 'q' || e.key === 'Q') {
+                    gameState.player.heal();
+                }
+                if (e.key === 'e' || e.key === 'E') {
+                    gameState.player.useFlashbang();
+                }
+            }
+        });
+
+        document.addEventListener('keyup', (e) => {
+            gameState.keys[e.key] = false;
+        });
+
+        canvas.addEventListener('mousemove', (e) => {
+            const rect = canvas.getBoundingClientRect();
+            gameState.mouseX = e.clientX - rect.left;
+            gameState.mouseY = e.clientY - rect.top;
+        });
+
+        canvas.addEventListener('mousedown', (e) => {
+            if (!gameState.running || !gameState.player) return;
+            
+            if (gameState.player.role === 'killer') {
+                if (e.button === 0) {
+                    for (const survivor of gameState.survivors) {
+                        if (survivor.health <= 0) continue;
+                        gameState.player.attack(survivor);
+                    }
+                } else if (e.button === 2) {
+                    gameState.player.dashAttack();
+                }
+            } else {
+                if (e.button === 0) {
+                    for (const gen of gameState.generators) {
+                        const dist = Math.hypot(gameState.player.x - gen.x, gameState.player.y - gen.y);
+                        if (dist < CONFIG.GENERATOR_REPAIR_RANGE && !gen.isCompleted) {
+                            gen.progress += CONFIG.GENERATOR_REPAIR_SPEED * 2;
+                            gameState.player.isRepairing = true;
+                            gameState.player.repairingGenerator = gen;
+                            createParticles(gen.x, gen.y, '#00d4ff', 5);
+                        }
+                    }
+                }
+            }
+        });
+
+        canvas.addEventListener('contextmenu', (e) => {
+            e.preventDefault();
+        });
+
+        // 启动游戏循环
+        requestAnimationFrame(gameLoop);
+    </script>
+</body>
+</html>

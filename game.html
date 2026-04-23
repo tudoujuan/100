@@ -321,7 +321,7 @@
             KILLER_DASH_DURATION: 200,
             TRAP_COOLDOWN: 5000,
             SENSE_COOLDOWN: 8000,
-            SENSE_DURATION: 3000,
+            SENSE_DURATION: 7000,
             GENERATOR_COUNT: 5,
             GENERATORS_TO_ESCAPE: 4,
             GENERATOR_REPAIR_SPEED: 0.15,
@@ -633,7 +633,7 @@
                     if (nearestGenerator) {
                         if (nearestDist < CONFIG.GENERATOR_REPAIR_RANGE) {
                             this.isRepairing = true;
-                            nearestGenerator.progress += CONFIG.GENERATOR_REPAIR_SPEED * 0.5;
+                            nearestGenerator.progress += CONFIG.GENERATOR_REPAIR_SPEED * 0.15;
                             this.repairingGenerator = nearestGenerator;
                         } else {
                             this.isRepairing = false;
